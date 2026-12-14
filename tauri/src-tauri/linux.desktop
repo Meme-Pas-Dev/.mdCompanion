@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=.md Companion
+GenericName=Éditeur Markdown
+Comment={{comment}}
+Exec={{exec}} %F
+Icon={{icon}}
+Terminal=false
+StartupWMClass={{exec}}
+Categories=Utility;TextEditor;
+{{#if mime_type}}MimeType={{mime_type}};text/x-markdown;
+{{/if}}Keywords=markdown;md;éditeur;lecteur;

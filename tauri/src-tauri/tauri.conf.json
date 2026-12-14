@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": ".md Companion",
+  "mainBinaryName": "md-companion",
+  "version": "0.5.7",
+  "identifier": "com.mdcompanion.app",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": ".md Companion",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 720,
+        "minHeight": 360,
+        "center": true,
+        "dragDropEnabled": true,
+        "backgroundColor": "#eef0f3",
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Meme-Pas-Dev",
+    "copyright": "© 2026 Meme-Pas-Dev",
+    "license": "MIT",
+    "shortDescription": "Lecteur et éditeur de documents Markdown",
+    "category": "Productivity",
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown"],
+        "name": "MdCompanion.Document",
+        "description": "Document Markdown",
+        "mimeType": "text/markdown",
+        "role": "Viewer"
+      }
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "languages": ["French"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}

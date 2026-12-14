@@ -1,0 +1,635 @@
+/* Couleurs de l'interface : fonds légèrement teintés de l'accent (depuis 0.5.4), une seule couleur d'accent (choisie dans les Paramètres,
+   posée par app.js dans --accent-light / --accent-dark ; Bleu encre par défaut). Clair par défaut,
+   sombre via data-theme ou le système. */
+:root {
+  color-scheme: light;
+  --ui-font: "Source Sans 3", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --doc-font: "Source Serif 4", Georgia, serif;
+  --mono-font: "JetBrains Mono Variable", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --accent-light: #2b3f63;
+  --accent-dark: #a8badb;
+  --accent: var(--accent-light);
+  --on-accent: #ffffff;
+  /* Fonds teintés de l'accent : ils changent avec la couleur choisie (Bleu encre par défaut). */
+  --chrome: color-mix(in oklab, var(--accent-light) 7%, #f4f4f2);      /* barre d'onglets, barre d'état */
+  --ribbon: color-mix(in oklab, var(--accent-light) 4%, #f8f8f7);      /* bandeau */
+  --document: color-mix(in oklab, var(--accent-light) 2%, #fdfdfc);
+  --fg: #22201c;
+  --hit: #efd176;          /* résultats de recherche (document, éditeur, vue Source) */
+  --hit-active: #dc9a3c;
+  --on-hit-active: #1b1a18;
+  --muted: #6b665d;
+  --divider: color-mix(in oklab, var(--accent-light) 12%, #e2e2df);
+  --control-line: #8d877c;   /* contour des champs et boutons (contraste ≥ 3:1) */
+  --hover: rgba(34, 32, 28, .055);
+  --pressed: rgba(34, 32, 28, .1);
+  --field: var(--document);
+  --popup: color-mix(in oklab, var(--accent-light) 3%, #fbfbfa);
+  --close-hover: #c42b1c;
+  --warn: #9a4a12;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .13), 0 2px 6px rgba(0, 0, 0, .07);
+  font-family: var(--ui-font);
+  font-size: 14px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --accent: var(--accent-dark);
+  --on-accent: #1b1a18;
+  --chrome: color-mix(in oklab, var(--accent-dark) 6%, #19191a);
+  --ribbon: color-mix(in oklab, var(--accent-dark) 7%, #1e1e1f);
+  --document: color-mix(in oklab, var(--accent-dark) 8%, #222223);
+  --fg: #ece8e1;
+  --hit: #76601c;
+  --hit-active: #d9a446;
+  --muted: #a39d92;
+  --divider: color-mix(in oklab, var(--accent-dark) 14%, #343436);
+  --control-line: #7f7a70;
+  --hover: rgba(255, 255, 255, .06);
+  --pressed: rgba(255, 255, 255, .11);
+  --warn: #e8a65c;
+  --field: var(--document);
+  --popup: color-mix(in oklab, var(--accent-dark) 8%, #28282a);
+  --shadow: 0 8px 24px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --accent: var(--accent-dark);
+    --on-accent: #1b1a18;
+    --chrome: color-mix(in oklab, var(--accent-dark) 6%, #19191a);
+    --ribbon: color-mix(in oklab, var(--accent-dark) 7%, #1e1e1f);
+    --document: color-mix(in oklab, var(--accent-dark) 8%, #222223);
+    --fg: #ece8e1;
+    --hit: #76601c;
+    --hit-active: #d9a446;
+    --muted: #a39d92;
+    --divider: color-mix(in oklab, var(--accent-dark) 14%, #343436);
+    --control-line: #7f7a70;
+    --hover: rgba(255, 255, 255, .06);
+    --pressed: rgba(255, 255, 255, .11);
+    --warn: #e8a65c;
+    --field: var(--document);
+    --popup: color-mix(in oklab, var(--accent-dark) 8%, #28282a);
+    --shadow: 0 8px 24px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .3);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--chrome);
+  color: var(--fg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button { font: inherit; color: inherit; border: none; background: none; padding: 0; cursor: default; }
+/* Cadre de focus seulement au clavier, pas après un clic. */
+button:focus { outline: none; }
+button:focus-visible, [role="tab"]:focus-visible, .recent-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Bouton rempli de la couleur d'accent : le cadre de focus est tracé autour, sinon il se confond avec le fond. */
+.edit-btn:focus-visible, .modal-btn.default:focus-visible, .primary.filled:focus-visible { outline-offset: 2px; }
+body.busy, body.busy * { cursor: progress !important; }
+/* Annonces pour les lecteurs d'écran : présentes dans la page, invisibles à l'écran. */
+.live-region { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.icon { width: 18px; height: 18px; display: block; }
+
+/* ---- Bandeau ---- */
+.ribbon {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  flex-shrink: 0;
+  padding-left: 10px;
+  background: var(--ribbon);
+  border-bottom: 1px solid var(--divider);
+}
+body.macos .ribbon { padding-left: 84px; }   /* place des boutons rouge / jaune / vert */
+
+.group { display: flex; align-items: center; gap: 2px; height: 100%; }
+.spacer { flex: 1; min-width: 12px; height: 100%; }
+
+/* Titre du document au centre du bandeau : dossier en petit, nom du fichier dessous.
+   Transparent aux clics : la zone sert toujours à déplacer la fenêtre. */
+.doc-title {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; min-width: 0; padding: 0 12px; line-height: 1.2; pointer-events: none;
+}
+.doc-title[hidden] { display: none; }
+.dt-dir, .dt-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-dir { font-size: 12px; color: var(--muted); }
+.dt-name { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; }
+.dt-name::after { content: ""; display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.doc-title.dirty .dt-name::after { display: block; }
+
+/* Action principale : un seul bouton libellé, Modifier / Terminer. */
+.edit-btn {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  height: 32px; padding: 0 14px 0 11px; margin: 0 2px 0 8px; border-radius: 6px;
+  background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap;
+}
+.edit-btn[hidden] { display: none; }
+.edit-btn .icon { width: 16px; height: 16px; }
+.edit-btn:hover { filter: brightness(1.12); }
+.edit-btn:active { filter: brightness(.95); }
+
+.ib {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 6px;
+}
+.ib:hover { background: var(--hover); }
+.ib:active { background: var(--pressed); }
+.ib.toggle.on { background: var(--pressed); color: var(--fg); }
+.ib.accent { color: var(--accent); }
+.ib.disabled { opacity: .4; }
+.ib.disabled:hover, .ib.disabled:active { background: none; }
+.ib[hidden] { display: none; }
+
+.kind-switch button {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 10px; border-radius: 5px; font-size: 12px; color: var(--muted);
+}
+.kind-switch button:hover { background: var(--hover); color: var(--fg); }
+
+
+.sep { width: 1px; height: 20px; margin: 0 6px; background: var(--divider); flex-shrink: 0; }
+
+/* Boutons de la fenêtre (Windows) */
+.caption { display: flex; height: 52px; margin-left: 6px; }
+.cb { width: 46px; height: 52px; display: inline-flex; align-items: center; justify-content: center; }
+.cb .icon { width: 15px; height: 15px; stroke-width: 1.2; }
+.cb:hover { background: var(--hover); }
+.cb.close:hover { background: var(--close-hover); color: #fff; }
+body:not(.windows) .caption { display: none; }
+
+/* Visuel / Source. En lecture, seul « Source » est montré (bouton à bascule) ;
+   en édition, les deux choisissent le type d'éditeur. */
+.view-switch { display: flex; gap: 2px; padding: 2px; margin-left: 8px; border: 1px solid var(--control-line); border-radius: 7px; flex-shrink: 0; }
+.view-switch.single { padding: 0; }
+.view-switch.single button { height: 30px; padding: 0 11px; color: var(--fg); }
+.view-switch button[hidden] { display: none; }
+/* Libellé qui passe en gras quand il est choisi : la largeur du gras est réservée d'avance
+   (copie invisible du texte, data-text), pour que le bouton ne grandisse pas et ne décale rien. */
+.view-switch .lbl[data-text], .seg-choice .lbl[data-text] { display: inline-flex; flex-direction: column; }
+.view-switch .lbl[data-text]::after, .seg-choice .lbl[data-text]::after {
+  content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; user-select: none;
+}
+.view-switch[hidden] { display: none; }
+.view-switch button {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 9px; border-radius: 5px; font-size: 13px; color: var(--muted);
+}
+.view-switch button .icon { width: 15px; height: 15px; }
+.view-switch button:hover { background: var(--hover); color: var(--fg); }
+.view-switch button.on, .view-switch button.on:hover { background: var(--pressed); color: var(--fg); font-weight: 600; }
+
+/* ---- Menus sur le côté : barre verticale, onglets dans le bandeau ---- */
+.tab-slot { display: none; }
+body.layout-side .ribbon { padding-left: 12px; }
+body.macos.layout-side .ribbon { padding-left: 76px; }
+body.layout-side .ribbon-cmds { display: none; }
+
+.rail {
+  width: 52px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 6px;
+  background: var(--chrome); border-right: 1px solid var(--divider); overflow: hidden auto;
+}
+.rail[hidden] { display: none; }
+.rail.expanded { width: 190px; }
+/* Sur le côté, la barre monte jusqu'au bandeau : son filet se prolonge le long de la rangée d'onglets,
+   et les onglets commencent après lui, alignés sur la zone du document (largeurs = celles de .rail). */
+body.layout-side .tabs { position: relative; padding-left: 62px; }
+body.layout-side.rail-expanded .tabs { padding-left: 200px; }
+body.layout-side .tabs::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: -1px; width: 52px; box-sizing: border-box;
+  background: var(--chrome); border-right: 1px solid var(--divider);
+}
+body.layout-side.rail-expanded .tabs::before { width: 190px; }
+.ri {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; flex-shrink: 0;
+  height: 34px; border-radius: 7px; white-space: nowrap;
+}
+.rail.expanded .ri { justify-content: flex-start; padding: 0 10px; }
+.ri .icon { width: 18px; height: 18px; flex: none; }
+.ri .rl, .ri kbd { display: none; }
+.rail.expanded .ri .rl { display: block; flex: 1; text-align: left; font-size: 13.5px; }
+.rail.expanded .ri kbd { display: block; font: inherit; font-size: 12px; color: var(--muted); }
+.ri:hover { background: var(--hover); }
+.ri.on { background: var(--pressed); color: var(--fg); }
+.ri.on::before {
+  content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--accent);
+}
+.ri.accent { color: var(--accent); }
+.ri.disabled { opacity: .45; }
+.ri.disabled:hover { background: none; }
+.rsep { height: 1px; margin: 5px 4px; background: var(--divider); flex-shrink: 0; }
+.rgrow { flex: 1; min-height: 8px; }
+
+/* ---- Bandeau adaptatif : les boutons de la fenêtre restent toujours visibles ----
+   Le côté droit ne rétrécit jamais ; à gauche, on retire d'abord les libellés, puis les commandes
+   qui restent accessibles autrement (menu ☰, Ctrl+molette, F5…). En dernier recours la gauche est coupée. */
+.ribbon { min-width: 0; }
+.window-group { flex-shrink: 0; }
+.ribbon-cmds { flex-shrink: 0; }   /* jamais coupée : fitRibbon (chrome.js) passe des commandes entières dans la flèche */
+.view-switch, .edit-btn, .overflow-btn { flex-shrink: 0; }
+.overflow-btn { margin: 0 4px; }
+.ribbon .fit-hidden { display: none !important; }   /* commande passée dans la flèche (fitRibbon) */
+@media (max-width: 1200px) {   /* en dessous, les libellés feraient passer Recharger et Plan dans la flèche */
+  .view-switch .lbl, .view-switch .lbl[data-text] { display: none; }
+  .view-switch button { padding: 0 7px; }
+}
+@media (max-width: 980px) {
+  .fit-print { display: none; }
+  .search-hint { display: none; }
+  .dt-dir { display: none; }
+}
+@media (max-width: 820px) {
+  .ribbon .search { min-width: 110px; }
+  .doc-title { display: none; }
+}
+
+/* ---- Recherche ---- */
+.search {
+  display: flex; align-items: center; gap: 4px;
+  flex: 0 1 250px; min-width: 150px; height: 32px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--control-line); border-radius: 6px;
+  background: var(--field); color: var(--muted);
+  cursor: text;
+}
+.search[hidden] { display: none; }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.search.no-hit { border-color: var(--warn); }
+.search.no-hit .search-count { color: var(--warn); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search-icon .icon { width: 15px; height: 15px; }
+.search input {
+  flex: 1; min-width: 0; height: 26px; margin-left: 4px;
+  border: none; outline: none; background: transparent;
+  color: var(--fg); font: inherit; font-size: 13px;
+  user-select: text; -webkit-user-select: text;
+}
+.search input::placeholder { color: var(--muted); }
+.mini {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 24px; min-width: 24px; padding: 0 4px; border-radius: 4px;
+  font-size: 12px; color: var(--muted);
+}
+.mini .icon { width: 14px; height: 14px; }
+.mini:hover { background: var(--hover); color: var(--fg); }
+.mini.toggle.on { background: var(--pressed); color: var(--fg); }
+.search-count { font-size: 12px; white-space: nowrap; padding: 0 2px; }
+.search-hint {
+  font: inherit; font-size: 12px; padding: 0 5px; margin: 0 4px;
+  border: 1px solid var(--divider); border-radius: 4px; color: var(--muted);
+}
+.search:not(.has-text) .nav, .search:not(.has-text) .search-count { display: none; }
+.search.has-text .search-hint { display: none; }
+
+/* ---- Onglets ---- */
+.tabs {
+  display: flex; align-items: flex-end; gap: 2px;
+  height: 34px; flex-shrink: 0; padding: 0 10px;
+  border-bottom: 1px solid var(--divider);
+}
+.tabs[hidden] { display: none; }
+.tab-list { display: flex; align-items: flex-end; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.tab-list::-webkit-scrollbar { display: none; }
+.tab {
+  position: relative; display: flex; align-items: center; gap: 7px;
+  height: 28px; padding: 0 2px 0 9px; border-radius: 7px 7px 0 0;
+  color: var(--muted); font-size: 13px; white-space: nowrap; flex-shrink: 0;
+}
+.tab:hover { background: var(--hover); }
+.tab.active { background: var(--document); color: var(--fg); }
+.tab.active::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  border-radius: 7px 7px 0 0; background: var(--accent);
+}
+.tab .icon { width: 14px; height: 14px; }
+.tab-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.tab-close { display: inline-flex; width: 24px; height: 24px; border-radius: 5px; align-items: center; justify-content: center; color: inherit; }
+.tab-close .icon { width: 11px; height: 11px; stroke-width: 2; }
+.tab-close:hover { background: var(--pressed); }
+.tab-dirty { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.tab.dirty .tab-dirty { display: block; }
+.add { margin: 0 0 3px 4px; flex-shrink: 0; }
+.tab-scroll { margin: 0 0 3px; flex-shrink: 0; }
+.tab-scroll[hidden] { display: none; }
+
+/* ---- Plan + document ---- */
+main { flex: 1; display: flex; min-height: 0; background: var(--document); }
+.outline { width: 230px; flex-shrink: 0; overflow-y: auto; padding: 14px 8px; background: var(--ribbon); }
+.outline[hidden], .splitter[hidden] { display: none; }
+.outline-title { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 6px 10px 10px; margin: 0; }
+.outline-empty { font-size: 13px; color: var(--muted); padding: 4px 10px; }
+.outline-list { list-style: none; margin: 0; padding: 0; }
+.outline-link {
+  display: block; width: 100%; padding: 5px 8px; border-radius: 5px; font-size: 14px; text-align: left; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.outline-link:hover { background: var(--hover); }
+.outline-link:hover { color: var(--fg); }
+.outline-link.top { font-weight: 600; color: var(--fg); }
+.outline-link.current { color: var(--accent); font-weight: 600; }
+
+.splitter { width: 6px; flex-shrink: 0; cursor: col-resize; position: relative; }
+.splitter::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2.5px; width: 1px; background: var(--divider); }
+.splitter:hover::after, body.resizing .splitter::after { left: 1.5px; width: 3px; background: var(--accent); }
+body.resizing, body.resizing * { cursor: col-resize !important; }
+body.resizing iframe { pointer-events: none; }
+
+.views { flex: 1; position: relative; min-width: 0; }
+.views iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; background: var(--document); }
+.views iframe[hidden] { display: none; }
+
+/* ---- Vue source (Markdown en lecture seule) ---- */
+.source-view {
+  position: absolute; inset: 0; z-index: 1; overflow: auto; padding: 24px 32px 48px;
+  background: var(--document); color: var(--fg);
+  font: 13.5px/1.75 var(--mono-font); tab-size: 4;
+  user-select: text; -webkit-user-select: text;
+}
+.source-view[hidden] { display: none; }
+.source-view .sl { white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-view b { font-weight: inherit; color: var(--accent); }
+.source-view i { font-style: normal; color: var(--muted); }
+.source-view .sl.code { background: var(--hover); padding: 0 8px; }
+/* Recherche dans l'éditeur (CSS Custom Highlight API : aucune modification du DOM de l'éditeur) */
+::highlight(mdc-hit) { background-color: var(--hit); color: var(--fg); }
+::highlight(mdc-active) { background-color: var(--hit-active); color: var(--on-hit-active); }
+.source-view mark.mdc-hit { background: var(--hit); color: var(--fg); border-radius: 2px; }
+.source-view mark.mdc-hit.mdc-active { background: var(--hit-active); color: var(--on-hit-active); }
+
+/* ---- Éditeur (Toast UI) ---- */
+/* z-index: 0 crée un contexte d'empilement : les z-index internes de Toast UI (jusqu'à 40)
+   restent dans l'éditeur et ne passent plus devant les menus de l'application. */
+.editor-pane { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; background: var(--document); }
+.editor-pane[hidden] { display: none; }
+.editor-pane, .editor-pane * { user-select: text; -webkit-user-select: text; }
+.editor-bar {
+  display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 3px 10px;
+  border-bottom: 1px solid var(--divider); font-size: 13px;
+}
+.editor-note { flex: 1; min-width: 0; color: var(--muted); }
+.editor-note.warn { color: var(--warn); }
+.kind-switch { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--divider); border-radius: 7px; }
+.kind-switch button { height: 22px; font-size: 11.5px; }
+.kind-switch button.on, .kind-switch button.on:hover { background: var(--pressed); color: var(--fg); }
+.preview-toggle { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+.preview-toggle[hidden] { display: none; }
+.preview-toggle input { margin: 0; accent-color: var(--accent); }
+/* Dans la barre de mise en forme : à droite, après l'interrupteur Scroll, séparée par un trait. */
+/* Barre de mise en forme : l'interrupteur Scroll (bouton de l'éditeur) est poussé à droite ; la case de
+   l'aperçu (élément de l'application) est posée au bout, dans une marge que la barre lui réserve
+   (refitEditorToolbar). Le fond de la barre se prolonge sous elle. */
+.editor-frame { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.editor-pane .toastui-editor-toolbar { background-color: var(--ribbon); border-bottom: 1px solid var(--divider); }
+.editor-pane .toastui-editor-dark .toastui-editor-toolbar { background-color: var(--chrome); border-bottom-color: var(--divider); }
+.editor-pane .toastui-editor-defaultUI-toolbar { border-bottom: none; background-color: var(--ribbon); }
+/* Coloration de la saisie Markdown : sobre, l'accent seulement pour les liens. */
+.editor-pane .toastui-editor-md-code, .editor-pane .toastui-editor-md-code-block { color: var(--fg) !important; background: var(--hover) !important; }
+.editor-pane .toastui-editor-md-link, .editor-pane .toastui-editor-md-link-desc { color: var(--accent) !important; }
+.editor-pane .toastui-editor-md-link-url { color: var(--muted) !important; }
+.editor-pane.kind-md .toastui-editor-defaultUI-toolbar { margin-right: var(--preview-toggle-width, 140px); }
+.editor-pane .toastui-editor-defaultUI-toolbar > .toastui-editor-toolbar-group:has(> .toastui-editor-toolbar-item-wrapper .scroll-sync) { margin-left: auto; }
+.editor-pane .toastui-editor-toolbar-item-wrapper:has(.scroll-sync) { display: flex; align-items: center; }
+.editor-frame > .preview-toggle {
+  position: absolute; top: 0; right: 0; height: 45px; padding: 0 16px 0 12px;
+  font-size: 13px; background: transparent;
+}
+.editor-frame > .preview-toggle::before {
+  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--divider);
+}
+.editor-bar[hidden] { display: none; }
+.editor-host { flex: 1; min-height: 0; }
+
+/* Mode Markdown : saisie (texte brut à chasse fixe) à gauche, aperçu en lecture seule à droite, chacun titré. */
+.editor-pane .toastui-editor-md-container > .toastui-editor::before,
+.editor-pane .toastui-editor-md-preview::before {
+  display: block; height: 30px; line-height: 30px; padding: 0 14px; box-sizing: border-box;
+  font: 12px var(--ui-font); color: var(--muted);
+  background: var(--chrome); border-bottom: 1px solid var(--divider);
+}
+.editor-pane .toastui-editor-md-container > .toastui-editor::before {
+  content: "Markdown · saisie"; position: absolute; top: 0; left: 0; right: 0; z-index: 1;
+}
+.editor-pane .toastui-editor-md-container .ProseMirror { margin-top: 30px; height: calc(100% - 66px); }
+.editor-pane .toastui-editor-md-preview::before {
+  content: "Aperçu · lecture seule"; position: sticky; top: 0; z-index: 1; margin: 0 -25px 14px;
+}
+.editor-pane .toastui-editor-md-container .ProseMirror,
+.editor-pane .toastui-editor-md-container .ProseMirror * {
+  font-family: var(--mono-font) !important;
+  font-size: 13.5px !important; font-weight: 400 !important; font-style: normal !important; line-height: 1.7;
+}
+.editor-pane .toastui-editor-md-container .toastui-editor-md-delimiter,
+.editor-pane .toastui-editor-md-container .toastui-editor-md-list-item-style,
+.editor-pane .toastui-editor-md-container .toastui-editor-md-thematic-break { color: var(--accent) !important; }
+.editor-pane.no-preview .toastui-editor-md-preview,
+.editor-pane.no-preview .toastui-editor-md-splitter,
+.editor-pane.no-preview .scroll-sync { display: none !important; }
+.editor-pane.no-preview .toastui-editor-main .toastui-editor-md-vertical-style .toastui-editor { width: 100%; }
+.editor-pane .toastui-editor-defaultUI { border: none; border-radius: 0; }
+.editor-pane .toastui-editor-defaultUI-toolbar { border-radius: 0; }
+/* Polices de l'application dans l'éditeur (Toast UI impose Open Sans / Arial et Consolas). */
+.editor-pane .toastui-editor-defaultUI,
+.editor-pane .toastui-editor-tooltip,
+.editor-pane .ProseMirror { font-family: var(--ui-font); }
+/* Infobulles de la barre d'outils : pastille inversée aux couleurs du thème (Toast UI : #444 fixe). */
+.editor-pane .toastui-editor-tooltip,
+.editor-pane .toastui-editor-tooltip .arrow { background-color: var(--fg); }
+.editor-pane .toastui-editor-tooltip { color: var(--chrome); border-radius: 5px; }
+/* Le contenu se lit comme le document : texte à empattements, même mesure. */
+.editor-pane .toastui-editor-contents { font-family: var(--doc-font); font-size: 17px; line-height: 1.62; color: var(--fg); }
+.editor-pane .toastui-editor-ww-container .toastui-editor-contents { max-width: 820px; margin: 0 auto; padding: 32px 40px 80px; }
+.editor-pane .toastui-editor-contents h1, .editor-pane .toastui-editor-contents h2 { border-bottom: none; font-weight: 600; }
+.editor-pane .toastui-editor-contents a { color: var(--accent); }
+.editor-pane .toastui-editor-contents blockquote { border-left: 2px solid var(--divider); }
+.editor-pane .toastui-editor-contents blockquote p { color: var(--muted); font-style: italic; }
+.editor-pane .toastui-editor-contents code { font-size: .8em; }
+.editor-pane .toastui-editor-contents code,
+.editor-pane .toastui-editor-contents pre,
+.editor-pane .toastui-editor-md-code,
+.editor-pane .toastui-editor-md-code-block { font-family: var(--mono-font); }
+/* Thème sombre de l'éditeur aux couleurs de l'application (Toast UI utilise #121212 / #232428). */
+.editor-pane .toastui-editor-dark .toastui-editor-md-container,
+.editor-pane .toastui-editor-dark .toastui-editor-ww-container { background-color: var(--document); }
+.editor-pane .toastui-editor-dark .toastui-editor-defaultUI-toolbar { background-color: var(--chrome); border-bottom-color: var(--divider); }
+.editor-probe { position: absolute; left: -10000px; top: 0; width: 800px; visibility: hidden; }
+
+/* ---- Boîte de dialogue ---- */
+.modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); }
+.modal[hidden] { display: none; }
+.modal-box {
+  width: min(460px, calc(100% - 32px)); padding: 20px 20px 16px;
+  max-height: calc(100% - 32px); overflow-y: auto;   /* petite fenêtre : la boîte défile, ses boutons restent atteignables */
+  background: var(--popup); border: 1px solid var(--divider); border-radius: 10px; box-shadow: var(--shadow);
+}
+.modal-box h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+.modal-box p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
+.modal-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.modal-btn { height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--ribbon); }
+.modal-btn:hover { background: var(--hover); }
+.modal-btn.default { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.modal-btn.default:hover { filter: brightness(1.08); }
+
+/* ---- Raccourcis clavier ---- */
+.shortcuts-box { width: min(520px, calc(100% - 32px)); }
+.shortcuts-table { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 13px; }
+.shortcuts-table td { padding: 5px 0; border-bottom: 1px solid var(--divider); vertical-align: middle; }
+.shortcuts-table tr:last-child td { border-bottom: none; }
+.shortcuts-table td:first-child { width: 150px; padding-right: 16px; white-space: nowrap; color: var(--muted); }
+.shortcuts-table kbd {
+  display: inline-block; min-width: 20px; padding: 1px 6px; margin: 0 2px; text-align: center;
+  font: inherit; font-size: 12px; color: var(--fg);
+  background: var(--field); border: 1px solid var(--divider); border-bottom-width: 2px; border-radius: 4px;
+}
+.shortcuts-table kbd:first-child { margin-left: 0; }
+
+/* ---- Paramètres ---- */
+.settings-box { width: min(520px, calc(100% - 32px)); }
+.settings-head { display: flex; align-items: center; justify-content: space-between; }
+.settings-head h2 { margin: 0; }
+.settings-box h3 { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+.layout-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.layout-card {
+  display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center;
+  padding: 10px; border: 1px solid var(--divider); border-radius: 8px; background: var(--ribbon);
+}
+.layout-card:has(input:checked) { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.layout-card input { grid-row: 2; grid-column: 1; margin: 0; accent-color: var(--accent); }
+.layout-card input:focus-visible { outline: none; }
+.layout-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.thumb {
+  grid-row: 1; grid-column: 1 / -1; display: flex; height: 64px; margin-bottom: 8px; overflow: hidden;
+  border: 1px solid var(--divider); border-radius: 5px; background: var(--document);
+}
+.thumb-top { flex-direction: column; }
+.thumb .t-bar { flex: none; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.thumb-top .t-bar { height: 12px; }
+.thumb-side .t-bar { width: 14px; }
+.thumb .t-page { flex: 1; margin: 8px 10px; background: repeating-linear-gradient(to bottom, var(--divider) 0 3px, transparent 3px 9px); }
+.lc-title { grid-row: 2; grid-column: 2; font-size: 13.5px; }
+.lc-desc { grid-row: 3; grid-column: 2; font-size: 12px; color: var(--muted); }
+.check { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.check input { margin: 0; accent-color: var(--accent); }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.field select { font: inherit; color: var(--fg); background: var(--field); border: 1px solid var(--control-line); border-radius: 5px; padding: 3px 6px; }
+.settings-box .modal-buttons { margin-top: 18px; }
+/* Apparence : thème (trois boutons) et couleur d'accent (pastilles). */
+.seg-choice { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--control-line); border-radius: 7px; }
+.seg-choice label { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 5px; color: var(--muted); }
+.seg-choice label .icon { width: 15px; height: 15px; }
+.seg-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-choice label:hover { background: var(--hover); color: var(--fg); }
+.seg-choice label:has(input:checked) { background: var(--pressed); color: var(--fg); font-weight: 600; }
+.seg-choice label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { --sw: var(--sw-light); --sw-on: #ffffff; position: relative; width: 30px; height: 30px; border-radius: 50%; background: var(--sw); }
+:root[data-theme="dark"] .swatch { --sw: var(--sw-dark); --sw-on: #1b1a18; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .swatch { --sw: var(--sw-dark); --sw-on: #1b1a18; } }
+.swatch input { position: absolute; opacity: 0; pointer-events: none; }
+.swatch:has(input:checked) { box-shadow: 0 0 0 2px var(--popup), 0 0 0 4px var(--fg); }
+.swatch:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: 4px; }
+.swatch .icon { position: absolute; inset: 7px; width: 16px; height: 16px; color: var(--sw-on); stroke-width: 2.4; visibility: hidden; }
+.swatch:has(input:checked) .icon { visibility: visible; }
+.accent-name { margin-left: 4px; font-size: 13px; color: var(--muted); align-self: center; }
+.appearance-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+
+.empty {
+  position: absolute; inset: 0; overflow-y: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 24px;
+}
+.empty[hidden] { display: none; }
+.empty h1 { font: 600 38px/1.1 var(--doc-font); letter-spacing: -.015em; margin: 0 0 12px; }
+.empty p { color: var(--muted); margin: 0 0 22px; max-width: 460px; font-size: 15px; line-height: 1.5; }
+.empty-actions { display: flex; gap: 8px; }
+.primary { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--control-line); background: transparent; }
+.primary .icon { width: 17px; height: 17px; }
+.primary:hover { background: var(--hover); }
+.primary.filled { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.primary.filled:hover { background: var(--accent); filter: brightness(1.12); }
+.recent { margin-top: 28px; width: min(560px, 100%); text-align: left; }
+.recent[hidden] { display: none; }
+.recent-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 8px; margin: 0 0 6px; }
+.recent h2 { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.recent-clear { color: var(--accent); font-size: 13px; cursor: pointer; }
+.recent-clear:hover { text-decoration: underline; }
+.recent ul { list-style: none; margin: 0; padding: 0; }
+.recent-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
+.recent-item + .recent-item { box-shadow: inset 0 1px var(--divider); }   /* filet entre deux fichiers */
+.recent-item:hover, .recent-item:focus-visible { background: var(--hover); outline: none; }
+.recent-item:hover, .recent-item:hover + .recent-item,
+.recent-item:focus-visible, .recent-item:focus-visible + .recent-item { box-shadow: none; }
+.ri-icon {
+  width: 28px; height: 28px; flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  color: var(--muted);
+}
+.ri-icon .icon { width: 16px; height: 16px; }
+.ri-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.ri-name, .ri-dir { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ri-dir { color: var(--muted); font-size: 12px; }
+.ri-remove {
+  flex: none; width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+  color: var(--muted); visibility: hidden;
+}
+.ri-remove .icon { width: 14px; height: 14px; }
+.recent-item:hover .ri-remove, .recent-item:focus-within .ri-remove { visibility: visible; }
+.ri-remove:hover { background: var(--hover); color: var(--fg); }
+.recent-item.missing .ri-name { text-decoration: line-through; }
+.recent-item.missing .ri-name, .recent-item.missing .ri-dir { color: var(--muted); }
+.recent-item.missing .ri-icon { background: var(--hover); color: var(--muted); }
+
+/* ---- Barre d'état ---- */
+.status {
+  display: flex; align-items: center; gap: 16px;
+  height: 28px; flex-shrink: 0; padding: 0 8px 0 12px;
+  border-top: 1px solid var(--divider);
+  font-size: 12px; color: var(--muted);
+}
+.status-icon .icon { width: 12px; height: 12px; }
+.status-icon { margin-right: -10px; }
+.status-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-zoom { display: inline-flex; align-items: center; gap: 2px; }
+.status-zoom[hidden] { display: none; }
+.status-zoom .mini { height: 24px; min-width: 24px; }
+.status-zoom .mini .icon { width: 13px; height: 13px; }
+.zoom-label { min-width: 46px; color: var(--fg); font-variant-numeric: tabular-nums; }
+
+/* ---- Menus ---- */
+.menu {
+  position: fixed; z-index: 10; min-width: 240px; padding: 4px;
+  background: var(--popup); border: 1px solid var(--divider); border-radius: 8px;
+  box-shadow: var(--shadow); font-size: 13.5px;
+}
+.menu[hidden] { display: none; }
+.menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  height: 32px; padding: 0 10px; border-radius: 5px; text-align: left; white-space: nowrap;
+}
+.menu:focus { outline: none; }
+.menu-item:hover, .menu-item:focus, .menu-item.open { background: var(--hover); outline: none; }
+.menu-item:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
+.menu-item .mi-icon { width: 16px; display: inline-flex; color: var(--muted); }
+.menu-item .mi-icon .icon { width: 16px; height: 16px; }
+.menu-item .mi-label { flex: 1; }
+.menu-item .mi-key { color: var(--muted); font-size: 12px; margin-left: 24px; }
+.menu-item .mi-arrow .icon { width: 14px; height: 14px; }
+.menu-item.disabled { color: var(--muted); }
+.menu-sep { height: 1px; margin: 4px 6px; background: var(--divider); }
+#submenu { max-width: 400px; }
+.menu-item.two-line { height: auto; padding-top: 5px; padding-bottom: 5px; }
+.menu-item.two-line .mi-label { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.mi-name, .mi-detail { overflow: hidden; text-overflow: ellipsis; }
+.mi-detail { color: var(--muted); font-size: 12px; }
+.menu-item.missing .mi-name { color: var(--muted); text-decoration: line-through; }

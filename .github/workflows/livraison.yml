@@ -1,0 +1,167 @@
+name: Livraison
+
+# Étiquette vX.Y.Z : paquets Linux (rpm, deb) et installeur Windows, test d'installation
+# sur Fedora, empreintes signées et release. Lancement manuel (onglet Actions →
+# « Livraison » → Run workflow) : compilation d'essai, jamais signée ni publiée.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux (rpm, deb)
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'Meme-Pas-Dev/.mdCompanion'
+    # Ubuntu 22.04 : la plus ancienne base prise en charge ; l'exécutable dépend de la glibc
+    # de la machine de compilation, il tourne ainsi sur un maximum de distributions.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+      # Pas de cache de compilation pour une version.
+      - uses: Swatinem/rust-cache@v2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          workspaces: tauri/src-tauri
+      - name: Compilation
+        working-directory: tauri/src-tauri
+        run: npx --yes @tauri-apps/cli@2 build
+      - name: Renommage des paquets
+        working-directory: tauri/src-tauri
+        run: |
+          V=$(jq -r .version tauri.conf.json)
+          B=target/release/bundle
+          mkdir -p ../../dist
+          cp $B/rpm/*.rpm ../../dist/mdCompanion-$V-1.x86_64.rpm
+          cp $B/deb/*.deb ../../dist/mdCompanion_${V}_amd64.deb
+          ls -l ../../dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  fedora:
+    name: Test d'installation (Fedora)
+    needs: linux
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: linux
+      - name: Installation du rpm (les dépendances doivent toutes se résoudre)
+        run: dnf install -y ./mdCompanion-*.rpm
+      - name: Contenu du paquet
+        run: |
+          rpm -qi md-companion || rpm -qip mdCompanion-*.rpm
+          rpm -qlp mdCompanion-*.rpm
+          cat /usr/share/applications/*.desktop
+      - name: Démarrage sur un écran virtuel
+        run: |
+          dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon
+          # L'application doit encore tourner au bout de 15 s (code 124 = arrêtée par timeout).
+          set +e
+          dbus-run-session -- xvfb-run -a timeout 15 md-companion
+          code=$?
+          echo "code de sortie : $code"
+          test $code -eq 124
+
+  windows:
+    name: Windows (installeur)
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'Meme-Pas-Dev/.mdCompanion'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          workspaces: tauri/src-tauri
+      - name: Compilation
+        working-directory: tauri/src-tauri
+        run: npx --yes @tauri-apps/cli@2 build
+      - name: Renommage et vérifications
+        working-directory: tauri/src-tauri
+        shell: pwsh
+        run: |
+          $v = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          $exe = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force ../../dist | Out-Null
+          Copy-Item $exe.FullName "../../dist/mdCompanion-Setup-$v.exe"
+          # La copie de test ne doit jamais partir dans un installeur.
+          if (Select-String -Path target/release/md-companion.exe -Pattern 'com.mdcompanion.app.test' -SimpleMatch -Quiet) {
+            throw "identifiant de test trouvé dans l'exécutable"
+          }
+          Get-ChildItem ../../dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Signature et release
+    if: startsWith(github.ref, 'refs/tags/v') && github.repository == 'Meme-Pas-Dev/.mdCompanion'
+    needs: [linux, fedora, windows]
+    runs-on: ubuntu-latest
+    # Seuls les jobs d'étiquette lisent les secrets (environnement limité aux étiquettes v*).
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      # Le code n'est récupéré que pour le journal ; la signature porte sur les paquets.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            CHANGELOG.md
+            scripts/release-notes.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Empreintes signées
+        working-directory: dist
+        env:
+          SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          [[ -n ${SIGNING_KEY:-} ]] || { echo "::error::Secret PACKAGE_SIGNING_KEY absent de l'environnement release."; exit 1; }
+          export GNUPGHOME=$(mktemp -d); trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$SIGNING_KEY" | gpg --batch --quiet --import
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
+          sha256sum -- * > SHA256SUMS
+          gpg --batch --yes --local-user "$fpr" --armor --detach-sign SHA256SUMS
+
+      # Release créée avec GITHUB_TOKEN : attribuée au robot.
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sh scripts/release-notes.sh "${TAG#v}" > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title ".md Companion ${TAG#v}" --notes-file notes.md dist/*

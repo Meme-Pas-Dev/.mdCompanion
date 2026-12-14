@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>.md Companion</title>
+  <link rel="stylesheet" href="vendor/toastui/toastui-editor.min.css">
+  <link rel="stylesheet" href="vendor/toastui/toastui-editor-dark.min.css">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- Bandeau : actions sur le fichier à gauche, nom du document au centre ; recherche, Source,
+       Modifier et fenêtre à droite (le zoom est dans la barre d'état, le thème dans les Paramètres).
+       Menus sur le côté (layout-side) : les actions passent dans la barre verticale et les onglets
+       remontent dans #tab-slot. Les zones portant data-tauri-drag-region servent à déplacer la fenêtre. -->
+  <header class="ribbon" data-tauri-drag-region>
+    <div class="group ribbon-cmds">
+      <button class="ib" id="btn-menu" title="Menu" aria-haspopup="menu" aria-expanded="false" data-icon="menu"></button>
+      <span class="sep"></span>
+      <button class="ib" data-action="new" title="Nouveau document (Ctrl+N)" data-icon="filePlus"></button>
+      <button class="ib" data-action="open" title="Ouvrir (Ctrl+O)" data-icon="open"></button>
+      <button class="ib" id="btn-save" data-action="save" title="Enregistrer (Ctrl+S)" data-icon="save"></button>
+      <span class="sep fit-print"></span>
+      <button class="ib fit-print" data-action="print" title="Imprimer (Ctrl+P)" data-icon="print"></button>
+      <button class="ib fit-print" id="btn-export" title="Exporter (PDF, HTML)" aria-haspopup="menu" aria-expanded="false" data-icon="export"></button>
+      <span class="sep"></span>
+      <button class="ib toggle" id="btn-outline" data-action="outline" title="Plan du document (Ctrl+Maj+O)" data-icon="outline"></button>
+    </div>
+
+    <div class="tab-slot" id="tab-slot"></div>
+    <div class="spacer" data-tauri-drag-region>
+      <div class="doc-title" id="doc-title" hidden>
+        <span class="dt-dir" id="doc-dir"></span>
+        <span class="dt-name" id="doc-name"></span>
+      </div>
+    </div>
+
+    <label class="search" id="search">
+      <span class="search-icon" data-icon="search"></span>
+      <input id="search-input" type="search" spellcheck="false" autocomplete="off" placeholder="Rechercher" aria-label="Rechercher dans le document" aria-describedby="search-count">
+      <button class="mini toggle" id="btn-case" type="button" title="Respecter la casse (Alt+C)" aria-label="Respecter la casse" aria-pressed="false">Aa</button>
+      <span class="search-count" id="search-count"></span>
+      <button class="mini nav" type="button" data-action="find-prev" title="Précédent (Maj+Entrée)" data-icon="chevronUp"></button>
+      <button class="mini nav" type="button" data-action="find-next" title="Suivant (Entrée)" data-icon="chevronDown"></button>
+      <kbd class="search-hint" id="search-hint">Ctrl+F</kbd>
+    </label>
+
+    <div class="view-switch" id="view-switch" hidden>
+      <button id="view-visual" data-action="view-visual" title="Visuel : éditeur mis en forme (Ctrl+Maj+M)"><span data-icon="eye"></span><span class="lbl" data-text="Visuel">Visuel</span></button>
+      <button id="view-markdown" data-action="view-markdown" title="Afficher la source Markdown (Ctrl+Maj+M)"><span data-icon="markdown"></span><span class="lbl" data-text="Source">Source</span></button>
+    </div>
+    <button class="edit-btn" id="btn-edit" data-action="mode-toggle" hidden><span data-icon="pencil"></span><span class="lbl">Modifier</span></button>
+
+    <button class="ib overflow-btn" id="btn-overflow" title="Autres commandes" data-icon="chevronDown" hidden></button>
+    <div class="group window-group">
+      <div class="caption" id="caption">
+        <button class="cb" data-action="minimize" title="Réduire" data-icon="minimize"></button>
+        <button class="cb" id="btn-maximize" data-action="maximize" title="Agrandir" data-icon="maximize"></button>
+        <button class="cb close" data-action="close" title="Fermer" data-icon="close"></button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" hidden>
+    <button class="mini tab-scroll" id="tab-scroll-left" title="Onglets précédents" data-icon="chevronLeft" hidden></button>
+    <div class="tab-list" id="tab-list" role="tablist" aria-label="Documents ouverts"></div>
+    <button class="mini tab-scroll" id="tab-scroll-right" title="Onglets suivants" data-icon="chevronRight" hidden></button>
+    <button class="mini add" data-action="new" title="Nouveau document (Ctrl+N)" data-icon="plus"></button>
+  </nav>
+
+  <main>
+    <!-- Barre verticale (menus sur le côté) : compacte, ou étendue avec libellés -->
+    <nav class="rail" id="rail" hidden>
+      <button class="ri" data-action="new" title="Nouveau document (Ctrl+N)"><span data-icon="filePlus"></span><span class="rl">Nouveau</span><kbd>Ctrl+N</kbd></button>
+      <button class="ri" data-action="open" title="Ouvrir (Ctrl+O)"><span data-icon="open"></span><span class="rl">Ouvrir…</span><kbd>Ctrl+O</kbd></button>
+      <button class="ri rail-flyout" id="rail-recent" title="Récents"><span data-icon="history"></span><span class="rl">Récents</span><kbd>›</kbd></button>
+      <button class="ri" id="rail-save" data-action="save" title="Enregistrer (Ctrl+S)"><span data-icon="save"></span><span class="rl">Enregistrer</span><kbd>Ctrl+S</kbd></button>
+      <span class="rsep"></span>
+      <button class="ri" id="rail-read" data-action="mode-read" title="Terminer : revenir en lecture (Ctrl+E)"><span data-icon="book"></span><span class="rl">Lecture</span></button>
+      <button class="ri" id="rail-edit" data-action="mode-edit" title="Modifier le document (Ctrl+E)"><span data-icon="pencil"></span><span class="rl">Modifier</span><kbd>Ctrl+E</kbd></button>
+      <button class="ri" id="rail-outline" data-action="outline" title="Plan du document (Ctrl+Maj+O)"><span data-icon="outline"></span><span class="rl">Plan</span></button>
+      <span class="rsep"></span>
+      <button class="ri" id="rail-print" data-action="print" title="Imprimer (Ctrl+P)"><span data-icon="print"></span><span class="rl">Imprimer…</span><kbd>Ctrl+P</kbd></button>
+      <button class="ri rail-flyout" id="rail-export" title="Exporter"><span data-icon="export"></span><span class="rl">Exporter</span><kbd>›</kbd></button>
+      <span class="rgrow"></span>
+      <button class="ri rail-flyout" id="rail-more" title="Plus de commandes (paramètres, raccourcis, à propos…)"><span data-icon="more"></span><span class="rl">Plus</span><kbd>›</kbd></button>
+      <button class="ri" id="rail-toggle" data-action="rail-toggle"><span data-icon="chevronsRight"></span><span class="rl">Étendre la barre</span></button>
+    </nav>
+    <nav class="outline" id="outline" aria-labelledby="outline-title" hidden>
+      <h2 class="outline-title" id="outline-title">Plan</h2>
+      <div class="outline-empty" id="outline-empty">Aucun titre dans ce document.</div>
+      <ul class="outline-list" id="outline-list"></ul>
+    </nav>
+    <div class="splitter" id="splitter" hidden title="Glisser pour redimensionner le plan (double-clic : largeur par défaut)"></div>
+    <section class="views" id="views">
+      <div class="source-view" id="source-view" hidden></div>
+      <div class="empty" id="empty">
+        <h1>.md Companion</h1>
+        <p>Ouvrez un document Markdown (Ctrl+O) ou glissez-le dans cette fenêtre, ou créez-en un nouveau (Ctrl+N).</p>
+        <div class="empty-actions">
+          <button class="primary filled" data-action="open"><span data-icon="open"></span>Ouvrir un fichier…</button>
+          <button class="primary" data-action="new"><span data-icon="filePlus"></span>Nouveau document</button>
+        </div>
+        <div class="recent" id="recent">
+          <div class="recent-head">
+            <h2>Récemment ouverts</h2>
+            <button class="recent-clear" id="recent-clear">Effacer</button>
+          </div>
+          <ul id="recent-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="status">
+    <span class="status-icon" id="status-icon" data-icon="folder"></span>
+    <span class="status-path" id="status-path">Aucun document ouvert</span>
+    <span id="status-words"></span>
+    <span id="status-encoding"></span>
+    <span class="status-zoom" id="status-zoom" hidden>
+      <button class="mini" data-action="zoom-out" title="Zoom arrière (Ctrl+−)" data-icon="zoomOut"></button>
+      <button class="mini zoom-label" id="zoom-label" data-action="zoom-reset" title="Taille réelle (Ctrl+0)">100 %</button>
+      <button class="mini" data-action="zoom-in" title="Zoom avant (Ctrl++)" data-icon="zoomIn"></button>
+    </span>
+  </footer>
+  <!-- Annonces pour les lecteurs d'écran (enregistré, résultats de recherche…), invisible à l'écran -->
+  <div class="live-region" id="live" role="status" aria-live="polite"></div>
+
+  <!-- Menus contextuels (menu ☰, sous-menus, menu d'onglet), remplis par app.js -->
+  <div class="menu" id="menu" hidden></div>
+  <div class="menu" id="submenu" hidden></div>
+
+  <!-- Questions (enregistrer avant de fermer…), remplie par askChoice -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-message">
+      <h2 id="modal-title"></h2>
+      <p id="modal-message"></p>
+      <div class="modal-buttons" id="modal-buttons"></div>
+    </div>
+  </div>
+
+  <script src="vendor/toastui/toastui-editor-all.min.js"></script>
+  <script src="vendor/toastui/fr-fr.min.js"></script>
+  <!-- Raccourcis clavier (F1), remplie par showShortcuts -->
+  <div class="modal" id="shortcuts" hidden>
+    <div class="modal-box shortcuts-box" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+      <div class="settings-head">
+        <h2 id="shortcuts-title">Raccourcis clavier</h2>
+        <button class="mini" data-close title="Fermer (Échap)" data-icon="close"></button>
+      </div>
+      <table class="shortcuts-table" id="shortcuts-table"></table>
+      <div class="modal-buttons">
+        <button class="modal-btn default" data-close>Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paramètres -->
+  <div class="modal" id="settings" hidden>
+    <div class="modal-box settings-box" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="settings-head">
+        <h2 id="settings-title">Paramètres</h2>
+        <button class="mini" data-settings="cancel" title="Fermer (Échap)" data-icon="close"></button>
+      </div>
+      <h3>Apparence</h3>
+      <div class="appearance-row">
+        <span>Thème</span>
+        <div class="seg-choice" role="radiogroup" aria-label="Thème">
+          <label><input type="radio" name="theme" value="system"><span data-icon="system"></span><span class="lbl" data-text="Système">Système</span></label>
+          <label><input type="radio" name="theme" value="light"><span data-icon="sun"></span><span class="lbl" data-text="Clair">Clair</span></label>
+          <label><input type="radio" name="theme" value="dark"><span data-icon="moon"></span><span class="lbl" data-text="Sombre">Sombre</span></label>
+        </div>
+      </div>
+      <div class="appearance-row">
+        <span>Couleur d’accent</span>
+        <span class="accent-name" id="accent-name"></span>
+      </div>
+      <div class="swatches" id="swatches" role="radiogroup" aria-label="Couleur d’accent"></div>
+      <h3>Disposition des menus</h3>
+      <div class="layout-cards">
+        <label class="layout-card">
+          <input type="radio" name="layout" value="top">
+          <span class="thumb thumb-top"><span class="t-bar"></span><span class="t-page"></span></span>
+          <span class="lc-title">En haut</span>
+          <span class="lc-desc">Ruban d’icônes et menu ☰</span>
+        </label>
+        <label class="layout-card">
+          <input type="radio" name="layout" value="side">
+          <span class="thumb thumb-side"><span class="t-bar"></span><span class="t-page"></span></span>
+          <span class="lc-title">Sur le côté</span>
+          <span class="lc-desc">Barre verticale à gauche</span>
+        </label>
+      </div>
+      <h3>Documents</h3>
+      <label class="check"><input type="checkbox" id="set-restore"> Rouvrir les documents au démarrage</label>
+      <label class="check"><input type="checkbox" id="set-reload"> Recharger automatiquement les fichiers modifiés</label>
+      <label class="field">Affichage à l’ouverture
+        <select id="set-view"><option value="visual">Visuel</option><option value="markdown">Markdown</option></select>
+      </label>
+      <h3>Édition</h3>
+      <label class="check"><input type="checkbox" id="set-preview"> Afficher l’aperçu en mode Markdown</label>
+      <div class="modal-buttons">
+        <button class="modal-btn" data-settings="cancel">Annuler</button>
+        <button class="modal-btn default" data-settings="save">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="editor.js"></script>
+  <script src="chrome.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

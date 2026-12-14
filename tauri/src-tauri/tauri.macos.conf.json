@@ -1,0 +1,22 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": ".md Companion",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 720,
+        "minHeight": 360,
+        "center": true,
+        "dragDropEnabled": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "visible": false
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["dmg", "app"]
+  }
+}
